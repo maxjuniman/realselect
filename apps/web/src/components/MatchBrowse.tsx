@@ -37,7 +37,15 @@ function named(players: LinePlayer[], field: "goals" | "assists") {
     .join(", ");
 }
 
-function TeamLines({ tone, players }: { tone: "verde" | "roxo"; players: LinePlayer[] }) {
+function substitutes(players: LinePlayer[]) {
+  return players
+    .filter((player) => player.guest)
+    .sort((left, right) => left.name.localeCompare(right.name, "pt-BR"))
+    .map((player) => player.name)
+    .join(", ");
+}
+
+function TeamLines({ tone, players, showSubs }: { tone: "verde" | "roxo"; players: LinePlayer[]; showSubs?: boolean }) {
   return (
     <TeamBlock $tone={tone}>
       <strong>{tone === "verde" ? "Verde" : "Roxo"}</strong>
@@ -47,6 +55,11 @@ function TeamLines({ tone, players }: { tone: "verde" | "roxo"; players: LinePla
       <p>
         <b>Assistências.</b> {named(players, "assists") || "ninguém"}
       </p>
+      {showSubs ? (
+        <p>
+          <b>Suplentes.</b> {substitutes(players) || "ninguém"}
+        </p>
+      ) : null}
     </TeamBlock>
   );
 }
@@ -112,8 +125,8 @@ export function MatchBrowse({ matches, basePath }: { matches: MatchDetail[]; bas
                 ) : (
                   <>
                     <Teams>
-                      <TeamLines tone="verde" players={match.colorA === "roxo" ? match.teamB : match.teamA} />
-                      <TeamLines tone="roxo" players={match.colorA === "roxo" ? match.teamA : match.teamB} />
+                      <TeamLines tone="verde" players={match.colorA === "roxo" ? match.teamB : match.teamA} showSubs={admin} />
+                      <TeamLines tone="roxo" players={match.colorA === "roxo" ? match.teamA : match.teamB} showSubs={admin} />
                     </Teams>
                     {match.ownGoals ? <Muted>{match.ownGoals === 1 ? "1 gol contra." : `${match.ownGoals} gols contra.`}</Muted> : null}
                     {organizer ? <MatchEventsEdit match={match} /> : null}
