@@ -1,43 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
+import { ShareImageButton } from "@/components/ShareImageButton";
 import { formatTinyDate } from "@/lib/format";
+import { roundChartImage, roundColor, roundInitials, roundSpots } from "@/lib/round-image";
 import type { RoundPlayer, RoundPoint } from "@/lib/types";
-
-const PALETTE = [
-  "#3DDC6A",
-  "#F5C400",
-  "#C084FC",
-  "#4EA1FF",
-  "#FF5A6A",
-  "#FF8A3D",
-  "#2EE6D6",
-  "#F472B6",
-  "#A3E635",
-  "#60A5FA",
-  "#FB7185",
-  "#34D399",
-  "#818CF8",
-  "#FB923C",
-  "#22D3EE",
-  "#E879F9",
-  "#FBBF24",
-  "#4ADE80",
-  "#38BDF8",
-  "#F87171",
-];
-
-function colorFor(position: number) {
-  return PALETTE[(position - 1) % PALETTE.length];
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function shortName(name: string) {
   if (name.length <= 18) return name;
@@ -46,8 +14,22 @@ function shortName(name: string) {
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
-function pointsOf(player: RoundPlayer) {
-  return player.positions.flatMap((position, index) => (position == null ? [] : [{ index, position }]));
+export function RoundShare({
+  seasonName,
+  rounds,
+  players,
+}: {
+  seasonName: string;
+  rounds: RoundPoint[];
+  players: RoundPlayer[];
+}) {
+  return (
+    <ShareImageButton
+      disabled={!rounds.length || !players.length}
+      filename="grafico-rodada-real-select.png"
+      onImage={() => roundChartImage(seasonName, rounds, players)}
+    />
+  );
 }
 
 export function RoundChart({
@@ -60,21 +42,34 @@ export function RoundChart({
   players: RoundPlayer[];
 }) {
   const [active, setActive] = useState<string | null>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const count = players.reduce((max, player) => {
     const last = player.positions.at(-1);
     return last && last > max ? last : max;
   }, 0);
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const measure = () => setFrameWidth(node.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [rounds.length, count]);
 
   if (!rounds.length || !count) {
     return <EmptyNote>Ainda não há jogos neste semestre.</EmptyNote>;
   }
 
   const row = count > 32 ? 26 : 32;
-  const col = 58;
   const left = 52;
   const top = 42;
-  const nameLane = 168;
+  const nameLane = 188;
   const bottom = 16;
+  const available = Math.max(0, frameWidth - left - nameLane);
+  const col = rounds.length ? Math.max(64, available / rounds.length) : 64;
   const width = left + rounds.length * col + nameLane;
   const height = top + count * row + bottom;
   const yOf = (position: number) => top + (position - 0.5) * row;
@@ -94,7 +89,7 @@ export function RoundChart({
           <PosterNote>{seasonName}. A posição depois de cada terça, com o mesmo desempate da classificação.</PosterNote>
         </div>
       </PosterHead>
-      <Scroll>
+      <Scroll ref={scrollRef}>
         <svg
           width={width}
           height={height}
@@ -127,11 +122,11 @@ export function RoundChart({
             </g>
           ))}
           {drawn.map((player) => {
-            const spots = pointsOf(player);
+            const spots = roundSpots(player);
             if (!spots.length) return null;
             const last = spots[spots.length - 1];
             const rank = player.positions.at(-1) ?? last.position;
-            const color = colorFor(rank);
+            const color = roundColor(rank);
             const on = active === player.id;
             const dim = Boolean(active) && !on;
             const path = spots.map((spot) => `${xOf(spot.index)},${yOf(spot.position)}`).join(" ");
@@ -171,7 +166,7 @@ export function RoundChart({
                 </polyline>
                 <circle cx={xOf(last.index)} cy={yOf(last.position)} r={on ? 13 : 11} fill={color} />
                 <text x={xOf(last.index)} y={yOf(last.position) + 4} textAnchor="middle" fill="#12161e" fontSize={10} fontWeight={700}>
-                  {initials(player.name)}
+                  {roundInitials(player.name)}
                 </text>
                 <a href={`/jogadores/${player.id}`} onClick={(event) => event.stopPropagation()}>
                   <text x={xOf(last.index) + 20} y={yOf(last.position) + 4} fill={color} fontSize={13} fontWeight={700}>
@@ -188,10 +183,13 @@ export function RoundChart({
 }
 
 const Poster = styled.section`
+  box-sizing: border-box;
+  width: min(1520px, calc(100vw - 48px));
+  margin-top: 18px;
+  margin-inline: calc((100% - min(1520px, 100vw - 48px)) / 2);
   background: #12161e;
   color: white;
-  margin-top: 18px;
-  padding: 22px 12px 12px;
+  padding: 22px 16px 12px;
 `;
 
 const PosterHead = styled.div`

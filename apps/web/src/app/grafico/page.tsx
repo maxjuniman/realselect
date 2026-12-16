@@ -1,8 +1,8 @@
-import { RoundChart } from "@/components/RoundChart";
+import { RoundChart, RoundShare } from "@/components/RoundChart";
 import { SeasonSelect } from "@/components/SeasonSelect";
 import { api, loadSeasons } from "@/lib/api";
 import type { RoundChart as RoundChartData } from "@/lib/types";
-import { Empty, PageTitle, Panel, PanelHead, SectionTitle } from "@/styles/ui";
+import { Actions, Empty, PageTitle, Panel, PanelHead, SectionTitle } from "@/styles/ui";
 
 export const metadata = { title: "Gráfico por rodada" };
 
@@ -25,7 +25,10 @@ export default async function RoundPage({ searchParams }: { searchParams: Promis
       <Panel $top>
         <PanelHead>
           <SectionTitle>Gráfico por rodada</SectionTitle>
-          <SeasonSelect seasons={seasons} value={chart.season.code} path="/grafico" />
+          <Actions>
+            <RoundShare seasonName={chart.season.name} rounds={chart.rounds} players={chart.players} />
+            <SeasonSelect seasons={seasons} value={chart.season.code} path="/grafico" />
+          </Actions>
         </PanelHead>
         <RoundChart seasonName={chart.season.name} rounds={chart.rounds} players={chart.players} />
       </Panel>
