@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { isRankingPlayer, playerScore } from "../lib/results.js";
 import { futStatsPublic } from "../lib/futstats.js";
 import { listRecords } from "../lib/records.js";
-import { getSeason, scorersFor, standingsFor } from "../lib/standings.js";
+import { getSeason, roundsFor, scorersFor, standingsFor } from "../lib/standings.js";
 
 export async function publicRoutes(app: FastifyInstance) {
   app.get("/health", async () => ({ ok: true, service: "realselect-api" }));
@@ -47,6 +47,12 @@ export async function publicRoutes(app: FastifyInstance) {
     const season = await getSeason(request.query.season);
     if (!season) return reply.code(404).send({ message: "Nenhuma temporada cadastrada." });
     return standingsFor(season.id);
+  });
+
+  app.get<{ Querystring: { season?: string } }>("/rounds", async (request, reply) => {
+    const season = await getSeason(request.query.season);
+    if (!season) return reply.code(404).send({ message: "Nenhuma temporada cadastrada." });
+    return roundsFor(season.id);
   });
 
   app.get<{ Querystring: { season?: string } }>("/scorers", async (request, reply) => {

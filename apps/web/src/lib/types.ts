@@ -99,6 +99,23 @@ export type MatchDetail = {
   teamB: LinePlayer[];
 };
 
+export type RoundPoint = {
+  number: number;
+  playedOn: string;
+};
+
+export type RoundPlayer = {
+  id: string;
+  name: string;
+  positions: (number | null)[];
+};
+
+export type RoundChart = {
+  season: Season;
+  rounds: RoundPoint[];
+  players: RoundPlayer[];
+};
+
 export type ScorerRow = {
   position: number;
   player: { id: string; name: string; guest: boolean };

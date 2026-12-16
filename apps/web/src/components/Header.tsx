@@ -6,6 +6,7 @@ import styled from "styled-components";
 
 const links = [
   { href: "/", label: "Classificação" },
+  { href: "/grafico", label: "Gráfico por rodada" },
   { href: "/jogos", label: "Jogos" },
   { href: "/videos", label: "Vídeos" },
   { href: "/historico", label: "Histórico" },

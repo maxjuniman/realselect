@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+import styled from "styled-components";
+import { formatTinyDate } from "@/lib/format";
+import type { RoundPlayer, RoundPoint } from "@/lib/types";
+
+const PALETTE = [
+  "#3DDC6A",
+  "#F5C400",
+  "#C084FC",
+  "#4EA1FF",
+  "#FF5A6A",
+  "#FF8A3D",
+  "#2EE6D6",
+  "#F472B6",
+  "#A3E635",
+  "#60A5FA",
+  "#FB7185",
+  "#34D399",
+  "#818CF8",
+  "#FB923C",
+  "#22D3EE",
+  "#E879F9",
+  "#FBBF24",
+  "#4ADE80",
+  "#38BDF8",
+  "#F87171",
+];
+
+function colorFor(position: number) {
+  return PALETTE[(position - 1) % PALETTE.length];
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function shortName(name: string) {
+  if (name.length <= 18) return name;
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return `${name.slice(0, 16)}…`;
+  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+}
+
+function pointsOf(player: RoundPlayer) {
+  return player.positions.flatMap((position, index) => (position == null ? [] : [{ index, position }]));
+}
+
+export function RoundChart({
+  seasonName,
+  rounds,
+  players,
+}: {
+  seasonName: string;
+  rounds: RoundPoint[];
+  players: RoundPlayer[];
+}) {
+  const [active, setActive] = useState<string | null>(null);
+  const count = players.reduce((max, player) => {
+    const last = player.positions.at(-1);
+    return last && last > max ? last : max;
+  }, 0);
+
+  if (!rounds.length || !count) {
+    return <EmptyNote>Ainda não há jogos neste semestre.</EmptyNote>;
+  }
+
+  const row = count > 32 ? 26 : 32;
+  const col = 58;
+  const left = 52;
+  const top = 42;
+  const nameLane = 168;
+  const bottom = 16;
+  const width = left + rounds.length * col + nameLane;
+  const height = top + count * row + bottom;
+  const yOf = (position: number) => top + (position - 0.5) * row;
+  const xOf = (index: number) => left + index * col + col / 2;
+
+  const drawn = [...players].sort((a, b) => (b.positions.at(-1) ?? 0) - (a.positions.at(-1) ?? 0));
+  if (active) {
+    const chosen = drawn.findIndex((player) => player.id === active);
+    if (chosen > -1) drawn.push(drawn.splice(chosen, 1)[0]);
+  }
+
+  return (
+    <Poster>
+      <PosterHead>
+        <div>
+          <PosterTitle>Rodada a rodada</PosterTitle>
+          <PosterNote>{seasonName}. A posição depois de cada terça, com o mesmo desempate da classificação.</PosterNote>
+        </div>
+      </PosterHead>
+      <Scroll>
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={`Posição dos jogadores nas ${rounds.length} rodadas de ${seasonName}`}
+          onClick={() => setActive(null)}
+        >
+          <text x={16} y={height / 2} fill="rgba(255,255,255,0.55)" fontSize={11} fontWeight={700} transform={`rotate(-90 16 ${height / 2})`} textAnchor="middle">
+            Posição
+          </text>
+          <text x={left} y={16} fill="rgba(255,255,255,0.55)" fontSize={11} fontWeight={700}>
+            Rodada
+          </text>
+          {Array.from({ length: count }, (_, index) => {
+            const position = index + 1;
+            return (
+              <text key={position} x={left - 14} y={yOf(position) + 4} fill="rgba(255,255,255,0.78)" fontSize={13} fontWeight={700} textAnchor="end">
+                {position}
+              </text>
+            );
+          })}
+          {rounds.map((round, index) => (
+            <g key={round.playedOn}>
+              <line x1={xOf(index)} x2={xOf(index)} y1={top - 8} y2={height - bottom} stroke="rgba(255,255,255,0.08)" />
+              <text x={xOf(index)} y={30} fill="white" fontSize={14} fontWeight={700} textAnchor="middle">
+                {round.number}
+              </text>
+              <title>{`Rodada ${round.number}, ${formatTinyDate(round.playedOn)}`}</title>
+            </g>
+          ))}
+          {drawn.map((player) => {
+            const spots = pointsOf(player);
+            if (!spots.length) return null;
+            const last = spots[spots.length - 1];
+            const rank = player.positions.at(-1) ?? last.position;
+            const color = colorFor(rank);
+            const on = active === player.id;
+            const dim = Boolean(active) && !on;
+            const path = spots.map((spot) => `${xOf(spot.index)},${yOf(spot.position)}`).join(" ");
+            const label = `${player.name}. ${spots.map((spot) => `rodada ${rounds[spot.index].number}: ${spot.position}º`).join(", ")}`;
+            return (
+              <g
+                key={player.id}
+                opacity={dim ? 0.16 : 1}
+                style={{ cursor: "pointer" }}
+                onClick={(event) => event.stopPropagation()}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") setActive(player.id);
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType === "mouse") setActive((current) => (current === player.id ? null : current));
+                }}
+                onPointerUp={(event) => {
+                  if (event.pointerType === "mouse") return;
+                  event.stopPropagation();
+                  setActive((current) => (current === player.id ? null : player.id));
+                }}
+              >
+                <polyline points={path} fill="none" stroke="transparent" strokeWidth={18} />
+                <polyline
+                  points={path}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={on ? 4.5 : 3}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  tabIndex={0}
+                  focusable="true"
+                  aria-label={label}
+                  onFocus={() => setActive(player.id)}
+                >
+                  <title>{label}</title>
+                </polyline>
+                <circle cx={xOf(last.index)} cy={yOf(last.position)} r={on ? 13 : 11} fill={color} />
+                <text x={xOf(last.index)} y={yOf(last.position) + 4} textAnchor="middle" fill="#12161e" fontSize={10} fontWeight={700}>
+                  {initials(player.name)}
+                </text>
+                <a href={`/jogadores/${player.id}`} onClick={(event) => event.stopPropagation()}>
+                  <text x={xOf(last.index) + 20} y={yOf(last.position) + 4} fill={color} fontSize={13} fontWeight={700}>
+                    {shortName(player.name)}
+                  </text>
+                </a>
+              </g>
+            );
+          })}
+        </svg>
+      </Scroll>
+    </Poster>
+  );
+}
+
+const Poster = styled.section`
+  background: #12161e;
+  color: white;
+  margin-top: 18px;
+  padding: 22px 12px 12px;
+`;
+
+const PosterHead = styled.div`
+  padding: 0 10px 8px;
+`;
+
+const PosterTitle = styled.h2`
+  margin: 0;
+  color: #f5c400;
+  font-family: ${({ theme }) => theme.display};
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: clamp(34px, 5vw, 52px);
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  text-transform: uppercase;
+`;
+
+const PosterNote = styled.p`
+  margin: 8px 0 0;
+  max-width: 62ch;
+  color: rgba(255, 255, 255, 0.78);
+`;
+
+const Scroll = styled.div`
+  overflow-x: auto;
+  padding-bottom: 8px;
+`;
+
+const EmptyNote = styled.p`
+  margin: 18px 0 0;
+  color: ${({ theme }) => theme.muted};
+`;
