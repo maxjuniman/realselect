@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import styled from "styled-components";
+import styled, { useTheme } from "styled-components";
 import { ShareImageButton } from "@/components/ShareImageButton";
 import { formatTinyDate } from "@/lib/format";
 import { roundChartImage, roundColor, roundInitials, roundSpots } from "@/lib/round-image";
@@ -41,6 +41,7 @@ export function RoundChart({
   rounds: RoundPoint[];
   players: RoundPlayer[];
 }) {
+  const theme = useTheme();
   const [active, setActive] = useState<string | null>(null);
   const [frameWidth, setFrameWidth] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -64,12 +65,12 @@ export function RoundChart({
   }
 
   const row = count > 32 ? 26 : 32;
-  const left = 52;
-  const top = 42;
-  const nameLane = 188;
-  const bottom = 16;
-  const available = Math.max(0, frameWidth - left - nameLane);
-  const col = rounds.length ? Math.max(64, available / rounds.length) : 64;
+  const left = 28;
+  const top = 28;
+  const nameLane = 156;
+  const bottom = 8;
+  const host = frameWidth || 1000;
+  const col = rounds.length ? Math.max(14, (host - left - nameLane) / rounds.length) : 28;
   const width = left + rounds.length * col + nameLane;
   const height = top + count * row + bottom;
   const yOf = (position: number) => top + (position - 0.5) * row;
@@ -81,41 +82,32 @@ export function RoundChart({
     if (chosen > -1) drawn.push(drawn.splice(chosen, 1)[0]);
   }
 
+  const mark = Math.min(8, Math.max(5, col / 3));
+
   return (
-    <Poster>
-      <PosterHead>
-        <div>
-          <PosterTitle>Rodada a rodada</PosterTitle>
-          <PosterNote>{seasonName}. A posição depois de cada terça, com o mesmo desempate da classificação.</PosterNote>
-        </div>
-      </PosterHead>
-      <Scroll ref={scrollRef}>
+    <Chart>
+      <Note>{seasonName}. A posição depois de cada terça, com o mesmo desempate da classificação.</Note>
+      <Frame ref={scrollRef}>
         <svg
-          width={width}
+          width="100%"
           height={height}
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label={`Posição dos jogadores nas ${rounds.length} rodadas de ${seasonName}`}
           onClick={() => setActive(null)}
         >
-          <text x={16} y={height / 2} fill="rgba(255,255,255,0.55)" fontSize={11} fontWeight={700} transform={`rotate(-90 16 ${height / 2})`} textAnchor="middle">
-            Posição
-          </text>
-          <text x={left} y={16} fill="rgba(255,255,255,0.55)" fontSize={11} fontWeight={700}>
-            Rodada
-          </text>
           {Array.from({ length: count }, (_, index) => {
             const position = index + 1;
             return (
-              <text key={position} x={left - 14} y={yOf(position) + 4} fill="rgba(255,255,255,0.78)" fontSize={13} fontWeight={700} textAnchor="end">
+              <text key={position} x={left - 8} y={yOf(position) + 4} fill={theme.muted} fontSize={12} fontWeight={700} textAnchor="end">
                 {position}
               </text>
             );
           })}
           {rounds.map((round, index) => (
             <g key={round.playedOn}>
-              <line x1={xOf(index)} x2={xOf(index)} y1={top - 8} y2={height - bottom} stroke="rgba(255,255,255,0.08)" />
-              <text x={xOf(index)} y={30} fill="white" fontSize={14} fontWeight={700} textAnchor="middle">
+              <line x1={xOf(index)} x2={xOf(index)} y1={top - 6} y2={height - bottom} stroke={theme.line} />
+              <text x={xOf(index)} y={16} fill={theme.ink} fontSize={12} fontWeight={700} textAnchor="middle">
                 {round.number}
               </text>
               <title>{`Rodada ${round.number}, ${formatTinyDate(round.playedOn)}`}</title>
@@ -164,12 +156,14 @@ export function RoundChart({
                 >
                   <title>{label}</title>
                 </polyline>
-                <circle cx={xOf(last.index)} cy={yOf(last.position)} r={on ? 13 : 11} fill={color} />
-                <text x={xOf(last.index)} y={yOf(last.position) + 4} textAnchor="middle" fill="#12161e" fontSize={10} fontWeight={700}>
-                  {roundInitials(player.name)}
-                </text>
+                <circle cx={xOf(last.index)} cy={yOf(last.position)} r={on ? mark + 2 : mark} fill={color} />
+                {mark >= 7 ? (
+                  <text x={xOf(last.index)} y={yOf(last.position) + 3} textAnchor="middle" fill={theme.ink} fontSize={8} fontWeight={700}>
+                    {roundInitials(player.name)}
+                  </text>
+                ) : null}
                 <a href={`/jogadores/${player.id}`} onClick={(event) => event.stopPropagation()}>
-                  <text x={xOf(last.index) + 20} y={yOf(last.position) + 4} fill={color} fontSize={13} fontWeight={700}>
+                  <text x={xOf(last.index) + mark + 6} y={yOf(last.position) + 4} fill={theme.ink} fontSize={13} fontWeight={700}>
                     {shortName(player.name)}
                   </text>
                 </a>
@@ -177,46 +171,23 @@ export function RoundChart({
             );
           })}
         </svg>
-      </Scroll>
-    </Poster>
+      </Frame>
+    </Chart>
   );
 }
 
-const Poster = styled.section`
-  box-sizing: border-box;
-  width: min(1520px, calc(100vw - 48px));
-  margin-top: 18px;
-  margin-inline: calc((100% - min(1520px, 100vw - 48px)) / 2);
-  background: #12161e;
-  color: white;
-  padding: 22px 16px 12px;
+const Chart = styled.section`
+  margin-top: 16px;
 `;
 
-const PosterHead = styled.div`
-  padding: 0 10px 8px;
+const Note = styled.p`
+  margin: 0 0 12px;
+  max-width: 68ch;
+  color: ${({ theme }) => theme.muted};
 `;
 
-const PosterTitle = styled.h2`
-  margin: 0;
-  color: #f5c400;
-  font-family: ${({ theme }) => theme.display};
-  font-stretch: 75%;
-  font-weight: 700;
-  font-size: clamp(34px, 5vw, 52px);
-  letter-spacing: -0.04em;
-  line-height: 0.9;
-  text-transform: uppercase;
-`;
-
-const PosterNote = styled.p`
-  margin: 8px 0 0;
-  max-width: 62ch;
-  color: rgba(255, 255, 255, 0.78);
-`;
-
-const Scroll = styled.div`
-  overflow-x: auto;
-  padding-bottom: 8px;
+const Frame = styled.div`
+  overflow: hidden;
 `;
 
 const EmptyNote = styled.p`

@@ -1,5 +1,5 @@
 import { formatTinyDate } from "./format";
-import { drawBanner, fitText, loadLogo, paintSheet } from "./share-image";
+import { drawBanner, fitText, loadLogo, paintSheet, sheet } from "./share-image";
 import type { RoundPlayer, RoundPoint } from "./types";
 
 const PALETTE = [
@@ -44,41 +44,37 @@ export async function roundChartImage(seasonName: string, rounds: RoundPoint[], 
   const logo = await loadLogo();
   const count = players.reduce((max, player) => Math.max(max, player.positions.at(-1) ?? 0), 0);
   const row = count > 32 ? 24 : 30;
-  const col = 64;
-  const left = 72;
-  const nameLane = 220;
+  const left = 48;
+  const nameLane = 200;
   const head = 156;
-  const top = head + 48;
-  const bottom = 28;
-  const width = Math.max(1080, left + Math.max(rounds.length, 1) * col + nameLane);
+  const top = head + 36;
+  const bottom = 24;
+  const width = 1080;
+  const col = (width - left - nameLane - 16) / Math.max(rounds.length, 1);
   const height = top + Math.max(count, 1) * row + bottom;
   return paintSheet(width, height, (ctx) => {
-    ctx.fillStyle = "#12161e";
-    ctx.fillRect(0, head, width, height - head);
-    drawBanner(ctx, width, "Rodada a rodada", seasonName, logo);
+    drawBanner(ctx, width, "Gráfico por rodada", seasonName, logo);
     if (!rounds.length || !count) return;
 
     const yOf = (position: number) => top + (position - 0.5) * row;
     const xOf = (index: number) => left + index * col + col / 2;
 
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.font = "700 16px Segoe UI, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText("Rodada", left, head + 28);
+    ctx.fillStyle = sheet.muted;
+    ctx.font = "700 14px Segoe UI, sans-serif";
     ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
     for (let position = 1; position <= count; position += 1) {
-      ctx.fillText(String(position), left - 16, yOf(position) + 5);
+      ctx.fillText(String(position), left - 10, yOf(position) + 5);
     }
     ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 18px Segoe UI, sans-serif";
+    ctx.fillStyle = sheet.ink;
+    ctx.font = "700 14px Segoe UI, sans-serif";
     rounds.forEach((round, index) => {
-      ctx.fillText(String(round.number), xOf(index), head + 28);
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
+      ctx.fillText(String(round.number), xOf(index), head + 24);
+      ctx.strokeStyle = sheet.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(xOf(index), top - 8);
+      ctx.moveTo(xOf(index), top - 6);
       ctx.lineTo(xOf(index), height - bottom);
       ctx.stroke();
     });
@@ -101,18 +97,21 @@ export async function roundChartImage(seasonName: string, rounds: RoundPoint[], 
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
+      const mark = Math.min(11, Math.max(5, col / 3));
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(xOf(last.index), yOf(last.position), 13, 0, Math.PI * 2);
+      ctx.arc(xOf(last.index), yOf(last.position), mark, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#12161e";
-      ctx.font = "700 11px Segoe UI, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(roundInitials(player.name), xOf(last.index), yOf(last.position) + 4);
-      ctx.fillStyle = color;
+      if (mark >= 8) {
+        ctx.fillStyle = sheet.ink;
+        ctx.font = "700 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(roundInitials(player.name), xOf(last.index), yOf(last.position) + 4);
+      }
+      ctx.fillStyle = sheet.ink;
       ctx.font = "700 16px Segoe UI, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(fitText(ctx, player.name, nameLane - 36), xOf(last.index) + 22, yOf(last.position) + 5);
+      ctx.fillText(fitText(ctx, player.name, nameLane - mark - 16), xOf(last.index) + mark + 8, yOf(last.position) + 5);
     });
     ctx.textAlign = "left";
   });
